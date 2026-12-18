@@ -584,6 +584,7 @@ pub(crate) enum TestStep {
     SendFileYmodem {
         port: SerialPort,
         source: FileSource,
+        expect_abort: bool,
     },
 }
 
@@ -666,7 +667,7 @@ fn run_steps(
                     .and_then(|_| serial.primary_write.flush())
                     .map_err(|e| format!("serial write failed: {}", e))?;
             }
-            TestStep::SendFileYmodem { port, source } => {
+            TestStep::SendFileYmodem { port, source, expect_abort } => {
                 println!("Sending file via YMODEM ({:?}): {:?}", port, source);
                 match port {
                     // The primary port is read as decoded text lines (see
@@ -690,7 +691,14 @@ fn run_steps(
                             )
                         })?;
                         let full_path = source.resolve(libtock_c_dir);
-                        send_file_ymodem(reader, writer, &full_path)
+                        // send_file_ymodem(reader, writer, &full_path)
+                        let res = send_file_ymodem(reader, writer, &full_path);
+                        match (res, *expect_abort) {
+                            (Ok(()), false) => Ok(()),
+                            (Err(e), true)  => { println!("YMODEM aborted as expected: {}", e); Ok(()) }
+                            (Ok(()), true)  => Err("expected YMODEM transfer to be aborted, but it completed".into()),
+                            (Err(e), false) => Err(e),
+                        }
                     }
                 }?;
                 println!("YMODEM transfer complete: {:?}", source);

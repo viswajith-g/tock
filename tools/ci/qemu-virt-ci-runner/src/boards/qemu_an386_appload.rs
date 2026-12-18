@@ -57,9 +57,45 @@ static TESTS: &[TestCase] = &[
             TestStep::SendFileYmodem {
                 port: SerialPort::Secondary,
                 source: FileSource::LibtockC("tests/hello_loop/build/cortex-m4/cortex-m4.tbf"),
+                expect_abort: false,
             },
             TestStep::WaitSerialInOrder {
                 needles: &["Hello", "Hello", "Hello", "Hello", "Hello"],
+                timeout: Duration::from_secs(10),
+            },
+        ],
+        screenshot_delay: Duration::from_millis(0),
+        expected_screen_hash: None,
+        needs_serial1: true,
+    },
+    TestCase {
+        name: "appload-ymodem-large-app",
+        description: "An app larger than the app region is rejected, and the loader recovers.",
+        apps: &[App::LibtockC("tests/dynamic-app-loading/loader-ymodem")],
+        steps: &[
+            TestStep::WaitSerialAnyOrder {
+                needles: &["[AppLoader] ymodem app started"],
+                timeout: Duration::from_secs(10),
+            },
+            TestStep::SendFileYmodem {
+                port: SerialPort::Secondary,
+                source: FileSource::LibtockC("tests/dynamic-app-loading/big_app/build/cortex-m4/cortex-m4.tbf"),
+                expect_abort: true,
+            },
+            TestStep::WaitSerialInOrder {
+                needles: &["[AppLoader] Error: Setup Failed", "ymodem: App rejected"],
+                timeout: Duration::from_secs(10),
+            },
+            TestStep::SendFileYmodem {
+                port: SerialPort::Secondary,
+                source: FileSource::LibtockC("tests/printf_long/build/cortex-m4/cortex-m4.tbf"),
+                expect_abort: false,
+            },
+            TestStep::WaitSerialInOrder {
+                needles: &[
+                    "This test makes sure that a greater than 64 byte message can be printed.",
+                    "And a short message.",
+                ],
                 timeout: Duration::from_secs(10),
             },
         ],
@@ -79,6 +115,7 @@ static TESTS: &[TestCase] = &[
             TestStep::SendFileYmodem {
                 port: SerialPort::Secondary,
                 source: FileSource::LibtockC("c_hello/build/cortex-m4/cortex-m4.tbf"),
+                expect_abort: false,
             },
             TestStep::WaitSerialInOrder {
                 needles: &["Hello World!"],
@@ -87,6 +124,7 @@ static TESTS: &[TestCase] = &[
             TestStep::SendFileYmodem {
                 port: SerialPort::Secondary,
                 source: FileSource::LibtockC("tests/printf_long/build/cortex-m4/cortex-m4.tbf"),
+                expect_abort: false,
             },
             TestStep::WaitSerialInOrder {
                 needles: &[
